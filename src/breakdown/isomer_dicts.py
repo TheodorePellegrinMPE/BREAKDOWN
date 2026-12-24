@@ -219,7 +219,8 @@ class IsomerDicts:
         endFragmentStats = Counter()
         for run in self.runs:
             if run.final is not None:
-                endFragmentStats.update(run.final)
+                # A run with two of the same fragment counts once
+                endFragmentStats.update(dict.fromkeys(run.final, 1))
         return dict(endFragmentStats)
 
     def createIsomerChemicalNames(self):

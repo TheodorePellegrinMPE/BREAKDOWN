@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "breakdown"
-version = "0.2.0"
+version = "0.2.1"
 description = "BREAKDOWN: bond rearrangement, events and kinetics from MD trajectories"
 authors = ["TheodorePellegrin <pellegrintheodore@gmail.com>"]
 readme = "README.md"

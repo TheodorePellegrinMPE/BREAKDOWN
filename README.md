@@ -243,7 +243,7 @@ The block `Automatically generated molecule names.` translates names back to SMI
 |---|---|
 | Total number of steps at which an isomer is present | Steps spent in each structure, summed over all runs. |
 | Total number of runs in which an isomer appeared | In how many runs each structure was seen. |
-| Number of runs at which each chemical fragment was present at the end | Final fragments (formulas) and in how many runs. |
+| Number of runs at which each chemical fragment was present at the end | Final fragments (formulas) and in how many runs. A run that ends with two of the same fragment counts once (twice before version 0.2.1, run `makechartsandstats` again to correct old results). |
 | Total / Net number of transitions to an isomer from an isomer | `{"to": {"from": count}}`. "Net" subtracts the reverse transitions. |
 | Number of transitions only including fragmentation | Transitions where the number of pieces changes. |
 | Chemical names of fragments / Molecular masses | Formulas and masses (whole numbers) of the structures. |
