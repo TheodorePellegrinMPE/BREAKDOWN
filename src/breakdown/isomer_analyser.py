@@ -124,20 +124,17 @@ def identifyKetone(mol, element='O'):
     return count
 
 def identifyKetene(mol):
-    """Counts ketene functional groups."""
+    """Counts C=C=O groups with a terminal oxygen. Bond orders are unknown, so the first carbon may have at most 3
+    neighbours: with 4 it can't have a double bond, and the group is an acyl radical."""
     count = 0
     for atom in mol.GetAtoms():
         if atom.GetSymbol() == 'C':
-            c_neighbors = [n for n in atom.GetNeighbors() if n.GetSymbol() == 'C']
-            if len(c_neighbors) == 3:
-                for cn in c_neighbors:
-                    cn_neighbors = cn.GetNeighbors()
-                    if len(cn_neighbors) == 2:
-                        symbols = [n.GetSymbol() for n in cn_neighbors]
-                        if 'C' in symbols and 'O' in symbols:
-                            oxy = [n for n in cn_neighbors if n.GetSymbol() == 'O'][0]
-                            if len(oxy.GetNeighbors()) == 1:
-                                count += 1
+            neighbors = atom.GetNeighbors()
+            c_neighbors = [n for n in neighbors if n.GetSymbol() == 'C']
+            o_neighbors = [n for n in neighbors if n.GetSymbol() == 'O']
+            if len(neighbors) == 2 and len(c_neighbors) == 1 and len(o_neighbors) == 1:
+                if len(o_neighbors[0].GetNeighbors()) == 1 and len(c_neighbors[0].GetNeighbors()) <= 3:
+                    count += 1
     return count
 
 def identifyEther(mol, element='O'):

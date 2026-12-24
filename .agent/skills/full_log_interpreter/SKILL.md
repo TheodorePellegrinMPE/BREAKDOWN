@@ -66,7 +66,7 @@ Blank lines may appear between run blocks.
 #### `In file:` line
 - Format: `In file: <filename>.mol `  (trailing space present)
 - Newer versions write a line `Settings: {json}` right under it: formation_distance, break_distance, min_lifetime, molecule_size,
-  elements and the program version. It does not start with `At step`, so line based parsers can ignore it.
+  elements, the program version and `rules` (the number of the analysis rules, absent in logs of version 0.1.0). It does not start with `At step`, so line based parsers can ignore it.
 - Marks the beginning of a new simulation run.
 
 #### `At step` lines

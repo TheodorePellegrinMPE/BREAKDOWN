@@ -1,7 +1,7 @@
 import numpy as np
 from rdkit import Chem
 
-# Pairs involving a C-S bond form at a longer distance than the default.
+# C-S bonds form at least up to this distance, the rule below gives 1.99 A.
 CARBON_SULFUR_FORMATION_DISTANCE = 1.9
 # Pairs of elements that are not both in this set form bonds up to this factor times
 # the sum of their covalent radii, when that is longer than the formation distance.
@@ -53,7 +53,7 @@ class BondAdder:
                 radiiSum = periodicTable.GetRcovalent(str(elementA)) + periodicTable.GetRcovalent(str(elementB))
                 pairs = (typesA == elementA) & (typesB == elementB)
                 formation[pairs] = np.maximum(formation[pairs], COVALENT_RADIUS_FACTOR * radiiSum)
-        formation[isCSBond] = CARBON_SULFUR_FORMATION_DISTANCE
+        formation[isCSBond] = np.maximum(formation[isCSBond], CARBON_SULFUR_FORMATION_DISTANCE)
         breaking = np.maximum(breaking, formation)
         return firstAtoms, secondAtoms, formation, breaking
 
@@ -63,9 +63,9 @@ class BondAdder:
         Two atoms become bonded when closer than the formation distance and stay
         bonded until they are further apart than the break distance. Hydrogen can
         only be bonded to one atom, the closest currently bonded non-hydrogen
-        atom, or if there is none, the closest bonded hydrogen of lower index
-        (so an H2 pair is bonded once). This is done for all time steps at once,
-        only the bond persistence needs a loop over time steps.
+        atom. Hydrogens without one pair up with each other, closest first. This
+        is done for all time steps at once, only the bond persistence needs a
+        loop over time steps.
 
         Args:
             atomTypes (np.ndarray): Element symbol of each atom in the molecule.
@@ -117,34 +117,52 @@ class BondAdder:
         hydrogens = np.flatnonzero(isH)
         heavyAtoms = np.flatnonzero(~isH)
         result = bound.copy()
+        rows = np.arange(len(bound))
+        free = np.zeros((len(bound), len(atomTypes)), dtype=bool)
         for h in hydrogens:
             heavyPairs = pairIndex[h, heavyAtoms]
-            lowerHydrogenPairs = pairIndex[h, hydrogens[hydrogens < h]]
-            owned = np.concatenate([heavyPairs, lowerHydrogenPairs])
-            result[:, owned] = False
+            result[:, heavyPairs] = False
             chosenHeavy, hasHeavy = self.closestBound(bound, distances, heavyPairs)
-            # A lower hydrogen that is already bonded to a heavy atom does not take a second bond
-            lower = hydrogens[hydrogens < h]
-            allowedLower = bound[:, lowerHydrogenPairs].copy()
-            for column, otherHydrogen in enumerate(lower):
-                allowedLower[:, column] &= ~result[:, pairIndex[otherHydrogen, heavyAtoms]].any(axis=1)
-            chosenLower, hasLower = self.closestBound(bound, distances, lowerHydrogenPairs, allowedLower)
-            rows = np.arange(len(bound))
-            useHeavy = hasHeavy
-            useLower = ~hasHeavy & hasLower
-            result[rows[useHeavy], chosenHeavy[useHeavy]] = True
-            result[rows[useLower], chosenLower[useLower]] = True
+            result[rows[hasHeavy], chosenHeavy[hasHeavy]] = True
+            free[:, h] = ~hasHeavy
+        self.pairFreeHydrogens(hydrogens, bound, distances, pairIndex, free, result)
         return result
 
-    def closestBound(self, bound, distances, pairs, allowed=None):
+    def pairFreeHydrogens(self, hydrogens, bound, distances, pairIndex, free, result):
+        """Bond the hydrogens that have no heavy atom to each other, the closest pair first, so that none gets two bonds.
+
+        Args:
+            hydrogens (np.ndarray): Indices of the hydrogen atoms.
+            bound (np.ndarray): Boolean array (steps, pairs) of pairs close enough to be bonded.
+            distances (np.ndarray): Distance of each pair at each step, shape (steps, pairs).
+            pairIndex (np.ndarray): Matrix mapping two atom indices to the index of their pair.
+            free (np.ndarray): Boolean array (steps, atoms), True for hydrogens without a bond. Changed in place.
+            result (np.ndarray): Boolean array (steps, pairs) of the bonds. Changed in place.
+        """
+        if len(hydrogens) < 2:
+            return
+        first, second = np.triu_indices(len(hydrogens), k=1)
+        first, second = hydrogens[first], hydrogens[second]
+        pairs = pairIndex[first, second]
+        result[:, pairs] = False
+        allowed = bound[:, pairs] & free[:, first] & free[:, second]
+        rows = np.flatnonzero(allowed.any(axis=1))
+        while len(rows):
+            allowed = bound[np.ix_(rows, pairs)] & free[np.ix_(rows, first)] & free[np.ix_(rows, second)]
+            remaining = allowed.any(axis=1)
+            rows, allowed = rows[remaining], allowed[remaining]
+            closest = np.where(allowed, distances[np.ix_(rows, pairs)], np.inf).argmin(axis=1)
+            result[rows, pairs[closest]] = True
+            free[rows, first[closest]] = False
+            free[rows, second[closest]] = False
+
+    def closestBound(self, bound, distances, pairs):
         """Find the closest pair with a bond at every step, among some pairs.
 
         Args:
             bound (np.ndarray): Boolean array (steps, pairs) of pairs close enough to be bonded.
             distances (np.ndarray): Distance of each pair at each step, shape (steps, pairs).
             pairs (np.ndarray): Indices of the pairs to consider.
-            allowed (np.ndarray or None): Boolean array (steps, len(pairs)) of the pairs that may be chosen at
-                each step, the bonded ones if None.
 
         Returns:
             Tuple[np.ndarray, np.ndarray]: The index of the closest bonded pair
@@ -153,7 +171,7 @@ class BondAdder:
         if len(pairs) == 0:
             empty = np.zeros(len(bound), dtype=int)
             return empty, np.zeros(len(bound), dtype=bool)
-        masked = np.where(bound[:, pairs] if allowed is None else allowed, distances[:, pairs], np.inf)
+        masked = np.where(bound[:, pairs], distances[:, pairs], np.inf)
         closest = masked.argmin(axis=1)
         hasBond = np.isfinite(masked[np.arange(len(bound)), closest])
         return pairs[closest], hasBond

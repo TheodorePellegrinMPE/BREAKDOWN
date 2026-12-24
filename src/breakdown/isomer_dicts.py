@@ -344,7 +344,7 @@ class IsomerDicts:
                 minCount = int(parts[-1])
                 targetGroup = "_".join(parts[:-1])
         targetPattern = re.compile(rf"\b{re.escape(targetGroup)}")
-        countPattern = re.compile(rf"\b{re.escape(targetGroup)} count: (\d+)")
+        countPattern = re.compile(rf"\b{re.escape(targetGroup)}(?: group)? count: (\d+)")
 
         globalStepStats = {}
         for run in self.runs:

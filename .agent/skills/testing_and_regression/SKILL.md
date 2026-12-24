@@ -46,10 +46,12 @@ python -m breakdown.main analysedemonfolder . -j 4          # 9 files in about 3
 python tools/compare_logs.py /tmp/x/phenol_5ev_traj7_log.txt ../example_out_and_log_files/phenol_5ev_traj7_log.txt
 ```
 `tools/compare_logs.py` compares event labels and the bonded graph, not the exact string. With default settings
-all 9 example runs give 0 mismatches. The only expected differences are steps where the old code said `Isomerization`
+most of the 9 example runs give 0 mismatches. The only expected differences are steps where the old code said `Isomerization`
 and the new code says `Recombination` (fragments joined), and final formulas that now include all elements
 (the old logs were made with the default `-e C,H,O`, so S/N were dropped).
 One more known difference: the fluorene reference has an H with two bonds at step 2015 (`[H][H]C1...`), the new code never lets a hydrogen have two bonds, so it reports that fragmentation one step earlier (3 event mismatches for fluorene instead of 1).
+Since version 0.2.0 C-S bonds form up to 1.99 Å in place of 1.9 Å, which gives 27 event mismatches near stretched C-S bonds for thiophenol, with the same final molecule.
+`tests/test_bugs.py` and `tests/test_plot_bugs.py` have a small case for every bug that was fixed then.
 If more differ, bond finding or SMILES generation changed behaviour, find out why before going on.
 Exact text equality only holds for the SMILES strings when no S-H/O-H states are involved, see `smiles_and_bond_orders`.
 

@@ -4,7 +4,7 @@ import warnings
 import numpy as np
 from breakdown.bond_adder import BondAdder
 from breakdown.run_log import formatRunLog, parseRun
-from breakdown.run_settings import getVersionInfo
+from breakdown.run_settings import ANALYSIS_RULES, getVersionInfo
 from breakdown.create_smiles_from_dataframe import analyseTrajectory
 from breakdown.auto_detect_utils import countLetters, processSmileToFragment
 
@@ -53,7 +53,8 @@ class AutoDetectIsomerization:
         finalFormulas = self.getFinalFormulas(fileString)
         settings = {'formation_distance': self.formationDistance, 'break_distance': self.breakDistance,
                     'min_lifetime': self.minLifetime, 'molecule_size': self.moleculeSize,
-                    'elements': self.moleculeElements, 'breakdown': getVersionInfo()['breakdown']}
+                    'elements': self.moleculeElements, 'rules': ANALYSIS_RULES,
+                    'breakdown': getVersionInfo()['breakdown']}
         stringToSave = formatRunLog(self.fileName, settings, fileString, finalFormulas)
         self.saveStringAsFile(stringToSave, saveFile)
         return saveFile
@@ -131,7 +132,9 @@ class AutoDetectIsomerization:
 
     def readFile(self, file):
         """Read a file, filter out BOMD INFORMATION and molecule size lines.
-        The atom lines are then split into element and coordinates.
+        The atom lines are then split into element and coordinates. A last line without
+        a line break is ignored, since a simulation that was killed can leave a number
+        there that lacks its last digits.
 
         Args:
             file (str): Full path URL of file to be read.
@@ -148,6 +151,8 @@ class AutoDetectIsomerization:
             for lineNumber, line in enumerate(f):
                 if lineNumber == 0 and line.strip().isdigit():
                     headerSize = int(line)
+                elif line.startswith('  ') and not line.endswith('\n'):
+                    warnings.warn(f'The last line of {file} is cut off, it is ignored.')
                 elif line.startswith('  ') and line[2:3].isupper():
                     symbol, coordinates = self.processLine(line)
                     symbols.append(symbol)
@@ -157,7 +162,8 @@ class AutoDetectIsomerization:
     def processLine(self, line):
         """Given a string line of an atom, get the element and the coordinates.
         Lines are split on spaces, or if that fails on dashes as well, for when negative
-        4 digit coordinate numbers cause the columns to not be separated by a space.
+        4 digit coordinate numbers cause the columns to not be separated by a space. The
+        element can be stuck to its coordinate as well, as in Cl-1234.567890.
 
         Args:
             line (str): String of a line from .mol file.
@@ -167,6 +173,8 @@ class AutoDetectIsomerization:
         """
         parts = line.split()
         try:
+            if not parts[0].isalpha():
+                raise ValueError('The element is stuck to its coordinate.')
             return parts[0], [float(parts[1]), float(parts[2]), float(parts[3])]
         except (ValueError, IndexError):
             parts = NUMBER_OR_WORD_REGEX.findall(line.strip())

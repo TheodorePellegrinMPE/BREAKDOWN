@@ -1,6 +1,7 @@
 import numpy as np
 import os
 import json
+import re
 from collections import Counter
 from functools import lru_cache
 from rdkit import Chem
@@ -104,6 +105,10 @@ def countLetters(string, specificLetter=None):
         letter_count = sum(1 for char in string if char.isalpha())
         return letter_count
 
+def countCarbons(smiles):
+    """Counts the carbon atoms in a SMILES string, unlike countLetters without the C of Cl."""
+    return len(re.findall('C(?![a-z])', smiles))
+
 def formatIntegerList(numbers):
     """
     Formats a list of numbers as a string with complete ranges.
@@ -200,11 +205,11 @@ def getFragmentNames(smiles, name):
     fragments = []
     isomerNames = []
     if len(fragmentSmiles) > 1:
-        multipleLargeFragments = countLetters(fragmentSmiles[1], 'C') > 2
+        multipleLargeFragments = countCarbons(fragmentSmiles[1]) > 2
     for index, fragment in enumerate(fragmentSmiles):
         isomerName = fragment
         if multipleLargeFragments:
-            if countLetters(fragment, 'C') > 2:
+            if countCarbons(fragment) > 2:
                 isomerName = f'{name}_{index}'
         else:
             if index == 0:

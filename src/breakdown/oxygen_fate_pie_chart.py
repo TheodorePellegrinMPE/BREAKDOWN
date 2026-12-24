@@ -17,12 +17,16 @@ class OxygenFatePieChart:
                 print(f'No data on final groups in {folder}, was makechartsandstats run with -f {group}?')
 
     def processFateData(self, abbr, startGroup, endingStats):
-        startGroupClean = startGroup.lower()
+        unchanged = {startGroup.lower()}
+        name, _, number = startGroup.lower().rpartition('_')
+        if name and number.isdigit():
+            # ketone_2 is ketone_2 for a run without events, and "ketone / ketone" for one that still ends with both
+            unchanged.add(' / '.join([name] * int(number)))
         fates = {}
         totalDissociated = 0
 
         for key, count in endingStats.items():
-            if key.lower() == startGroupClean:
+            if key.lower() in unchanged:
                 continue
             
             fates[key] = count

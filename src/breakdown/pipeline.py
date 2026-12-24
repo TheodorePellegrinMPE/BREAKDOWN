@@ -23,7 +23,7 @@ except ModuleNotFoundError:  # Python 3.10
 
 from breakdown.auto_detect_isomerization import AutoDetectIsomerization
 from breakdown.run_log import LOG_SUFFIX, isComplete
-from breakdown.run_settings import parseSettings
+from breakdown.run_settings import ANALYSIS_RULES, parseSettings
 from breakdown.run_summary import loadBlock
 
 CONFIG_FILE = 'breakdown.toml'
@@ -210,6 +210,8 @@ def logMatchesSettings(logPath, analysis):
         text = file.read()
     settings = parseSettings(text)
     if not isComplete(text) or settings is None:
+        return False
+    if settings.get('rules') != ANALYSIS_RULES:
         return False
     for name in ('formation_distance', 'break_distance', 'min_lifetime'):
         if settings.get(name) != analysis[name]:

@@ -11,6 +11,9 @@ import subprocess
 from datetime import datetime, timezone
 
 SETTINGS_PREFIX = 'Settings: '
+# Raised when the same file and options give another result. 2: hydrogens never have two bonds, C-S bonds form up to
+# 1.99 A, --min_lifetime compares molecules, all ketenes are found. Logs without it were made with the first rules.
+ANALYSIS_RULES = 2
 
 
 def getVersionInfo():

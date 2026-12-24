@@ -14,10 +14,10 @@ description: >
 - Only the geometry is known, bond orders are not. A stretched bond looks like a longer bond, not a lower order.
 
 ## Bond finding (`bond_adder.py`)
-- Pair distances for all steps at once (chunked). A pair bonds below the formation distance (1.63 Å, C-S 1.9 Å) and stays
+- Pair distances for all steps at once (chunked). A pair bonds below the formation distance (1.63 Å, C-S 1.99 Å) and stays
   bonded until above the break distance (2.5 Å): `bound[t] = form[t] or (bound[t-1] and keep[t])`, the only loop is over time.
-- Hydrogen: keeps only its closest currently bonded non-hydrogen atom, if there is none the closest bonded hydrogen
-  with a lower index (so H2 is one bond). Works for any atom order.
+- Hydrogen: keeps only its closest currently bonded non-hydrogen atom, the hydrogens without one pair up
+  with each other, closest first, so none ever has two bonds. Works for any atom order.
 - Break distance is one global value (`--break_distance`), there are no element specific options on purpose.
 
 ## SMILES generation (`create_smiles_from_dataframe.makeSmiles`)
@@ -30,7 +30,8 @@ description: >
   ignores it, `moleculeFromSmiles` removes it.
 - One RDKit call per distinct bond pattern (bytes of the packed bond row are the cache key), states that recur are free.
 - Event labels: more `.` than the step before = Fragmentation, fewer = Recombination, else Isomerization.
-  `--min_lifetime N` replaces states that last fewer than N steps by the state before them (noise filter).
+  `--min_lifetime N` replaces states that last fewer than N steps by the state before them (noise filter). It compares
+  SMILES strings, not bond patterns, so equivalent atoms that trade places are no change.
 
 ## Getting a real molecule from a SMILES: `molecule_utils.moleculeFromSmiles`
 `Chem.MolFromSmiles(smiles)` sanitizes and gives every C/O/S with too few bonds extra implicit hydrogens, which is wrong here.

@@ -1,3 +1,4 @@
+import re
 import numpy as np
 from rdkit import Chem
 from breakdown.isomer_analyser import analyseIsomer
@@ -77,7 +78,10 @@ def getSmilesPerStep(atomTypes, firstAtoms, secondAtoms, bonded, minLifetime=1):
             stateSmiles.append(makeSmiles(atomTypes, firstAtoms[pairs], secondAtoms[pairs]))
         stateIds[step] = stateBytes[key]
     if minLifetime > 1:
-        stateIds = removeShortLivedStates(stateIds, minLifetime)
+        # The same molecule can have several bond patterns, when equivalent atoms trade places
+        firstWithSmiles = {}
+        molecules = np.array([firstWithSmiles.setdefault(smiles, i) for i, smiles in enumerate(stateSmiles)])
+        stateIds = removeShortLivedStates(molecules[stateIds], minLifetime)
     return [stateSmiles[stateId] for stateId in stateIds]
 
 
@@ -113,7 +117,7 @@ def checkManyFragments(smiles):
         bool: True if the molecule has many fragments, False otherwise.
     """
     fragments = smiles.split('.')
-    carbonFragmentCount = sum('C' in s for s in fragments)
+    carbonFragmentCount = sum(bool(re.search('C(?![a-z])', s)) for s in fragments)  # Not the C of Cl
     manyFragments = carbonFragmentCount > 3
     return manyFragments
 

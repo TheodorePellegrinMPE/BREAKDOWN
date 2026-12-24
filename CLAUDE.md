@@ -25,7 +25,7 @@ breakdown run FOLDER = analysedemonfolder + makechartsandstats + flow charts + m
 | `main.py` | click commands only, no logic |
 | `run_log.py` | the run log format (`_log.txt`, and the runs at the start of `full_log.txt`): `formatRunLog`/`formatStepLine` write it, `parseRuns` reads it into `Run`s (`steps`, `final`, `settings`, `isomerized`, `fragmentedAtEnd`), `iterSteps` streams it |
 | `auto_detect_isomerization.py` | reads a `.mol` file into NumPy arrays, writes the `_log.txt` |
-| `bond_adder.py` | vectorised bond finding with formation/break hysteresis, one bond per hydrogen |
+| `bond_adder.py` | vectorised bond finding with formation/break hysteresis, one bond per hydrogen (free hydrogens pair up closest first) |
 | `create_smiles_from_dataframe.py` | bonds -> SMILES per step (cached per bond pattern), event labels, min lifetime |
 | `isomer_analyser.py` | functional groups of a state (ring sizes, hydroxyl, ketone, thiol, ...) |
 | `molecule_utils.py` | `moleculeFromSmiles`: SMILES -> sanitized RDKit mol without extra hydrogens |
@@ -54,8 +54,10 @@ never against the real cluster. Every run log has a `Settings:` line, see `run_s
 - Consumers of `full_log.txt` blocks must use `run_summary.loadBlock(folder, key)`, never read the whole file (up to 100 MB)
   or write heading text. `run_summary.BLOCKS` is the single place that defines blocks and their order, it feeds both
   `full_log.txt` and `run_summary.json`. Never change a heading's text: older files are found by it.
-- Defaults reproduce the reference logs: formation 1.63 Å (C-S 1.9 Å, pairs with elements other than H/C/N/O use 1.1 x covalent radii), break 2.5 Å. Do not add element specific options,
+- Defaults reproduce the reference logs: formation 1.63 Å (pairs with elements other than H/C/N/O use 1.1 x covalent radii when that is longer, so C-S 1.99 Å), break 2.5 Å. Do not add element specific options,
   users raise `--break_distance` when a molecule needs it.
+- When a change gives other results for the same file and options, raise `ANALYSIS_RULES` in `run_settings.py`. Every log records it, so that
+  `breakdown run` redoes older logs and `makechartsandstats` warns about a mix.
 - Naming style is camelCase for functions/variables, docstrings in Google style with Args/Returns, as in the existing code.
 - Files in the working tree may have CRLF line endings (`.gitattributes` normalises). Keep edits minimal so diffs stay small.
 

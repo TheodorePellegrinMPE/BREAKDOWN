@@ -37,7 +37,7 @@ You can check this in the simulation output: `TIME STEP (FEMTOSECONDS)` and `STE
 All plots use time in ps, the conversion is the option `--time_per_step_fs` (default 5).
 
 **Bonds.** The simulation only gives positions, not bonds. The program decides that two atoms are bonded when they
-come closer than a *formation distance* (1.63 Å, and 1.9 Å for carbon–sulfur; longer for heavier atoms such as Cl or Br)
+come closer than a *formation distance* (1.63 Å, and 1.99 Å for carbon–sulfur; longer for heavier atoms such as Cl or Br)
 and that they stay bonded until they are further apart than a *break distance* (2.5 Å by default). Two different distances
 stop a bond from flickering on and off when atoms vibrate around one value. A hydrogen can only be bonded to one atom.
 
@@ -343,8 +343,8 @@ For the `compare…` commands `-d` is a base directory, `-f` lists folders insid
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--formation_distance`, `-fd` | 1.63 Å | Two atoms closer than this become bonded. Carbon–sulfur uses 1.9 Å, pairs with heavier atoms (Cl, Br, S–S, ...) use 1.1 × the sum of their covalent radii when that is larger. |
-| `--break_distance`, `-bd` | 2.5 Å | A bond breaks when the atoms are further apart than this. **This is the most important setting.** Too small and vibrating bonds look like fragmentation, too large and real dissociation is noticed late. The default reproduces the logs in `example_out_and_log_files/`. |
+| `--formation_distance`, `-fd` | 1.63 Å | Two atoms closer than this become bonded. Pairs with heavier atoms (S, Cl, Br, ...) use 1.1 × the sum of their covalent radii when that is larger, for example 1.99 Å for carbon–sulfur. |
+| `--break_distance`, `-bd` | 2.5 Å | A bond breaks when the atoms are further apart than this. **This is the most important setting.** Too small and vibrating bonds look like fragmentation, too large and real dissociation is noticed late. The default reproduces the logs in `example_out_and_log_files/`, apart from a few steps with stretched C–S bonds. |
 | `--min_lifetime`, `-ml` | 1 | A new structure must last at least this many steps to count. `-ml 5` removes structures that flicker for a few steps. Use it only when you understand why you need it and report it. |
 | `--time_per_step_fs`, `-t` | 5 | Time between output steps in fs. |
 
@@ -365,12 +365,13 @@ hydrogens to every atom with a missing bond. Use `breakdown.molecule_utils.molec
 | `invalid file: ... (expected an existing .mol file)` | The file does not exist or does not end in `.mol`. |
 | `... has 13 atoms per step, but the molecule size is 12` | The `-s` you gave is not the number of atoms in the file. Leave `-s` out, it is read from the file. |
 | `... ends with an incomplete step` | The simulation stopped in the middle of writing a step. The last, incomplete step is ignored, the rest is analysed. |
+| `The last line of ... is cut off` | The same, in the middle of a line. A number there can lack its last digits, so that step is ignored. |
 | `No _log.txt files found` | Run `analysedemon` / `analysedemonfolder` first. |
 | `... is incomplete and is ignored` | A log has no `Final molecules present` line (crashed analysis). Delete it and re-run `analysedemon` for that file. |
 | `... has no first event data, run makechartsandstats again` | The folder was analysed with an older version. Run `makechartsandstats` again. |
 | `... is not a state name` | The start state given to `makeflowcharts` is not in `Automatically generated molecule names.` of `full_log.txt`. |
 | Flow charts fail with `dot not found` | Install Graphviz and make sure `dot -V` works. |
-| Results are different from a colleague's | Check `--break_distance`, `--formation_distance` and `--min_lifetime`, and that both use the same version of the program. |
+| Results are different from a colleague's | Check `--break_distance`, `--formation_distance` and `--min_lifetime`, and that both use the same version of the program: version 0.2.0 corrected several rules. Logs made with the same rules have the same `rules` number in their `Settings:` line. |
 | `breakdown: command not found` | The environment is not activated (`conda activate aac`), or with Poetry use `poetry run breakdown`. |
 | Plots look empty or have only one line | Too few runs, or nothing happened in the simulation (at low energy most runs never change). |
 
@@ -437,7 +438,7 @@ How it is built, and why:
   fails, and names with spaces or commas are quoted.
 
 **Recorded settings.** To be able to say later how a result was made, BREAKDOWN records its settings in the output. Every run log has a second line `Settings: {...}` with the formation
-distance, break distance, minimum lifetime, number of atoms, elements and program version. `makechartsandstats` collects them, **warns if the runs of one folder were analysed with different
+distance, break distance, minimum lifetime, number of atoms, elements, program version and the number of the analysis `rules` (raised when the same options give another result). `makechartsandstats` collects them, **warns if the runs of one folder were analysed with different
 settings** (their statistics would be mixed), and writes them, with the program version (and git commit if it is run from a git checkout), the options of the statistics step and the date, into
 the last block of `full_log.txt` and into `run_summary.json`. On the cluster side, `md_settings_<energy>ev.json` records the settings of the simulations themselves.
 `breakdown --version` prints the installed version.

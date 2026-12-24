@@ -3,7 +3,7 @@ from graphviz import Digraph
 import os
 import concurrent.futures
 from breakdown.transition_best_path import TransitionBestPath
-from breakdown.auto_detect_utils import ensureFolderExists, getFragmentNames
+from breakdown.auto_detect_utils import countCarbons, ensureFolderExists, getFragmentNames
 
 class MoleculeTransitionGraph:
     def __init__(self, folder, stateNames, stateTransitions, stateTimes, netTransitions,
@@ -43,7 +43,7 @@ class MoleculeTransitionGraph:
         """
         counts = {}
         for key, val in self.stateNames.items():
-            count = sum(1 for substring in key.split('.') if 'C' in substring)
+            count = sum(1 for substring in key.split('.') if countCarbons(substring))
             counts[val] = counts.get(val, 0) + count
         return counts
 
@@ -60,8 +60,9 @@ class MoleculeTransitionGraph:
                 futures.append(executor.submit(self.makePathGraphToEndState, endState, sharedGraph))
 
             concurrent.futures.wait(futures)
+        # Built after the threads are done and in the order of the end states, so that it is always the same
         for future in futures:
-            future.result()
+            self.addPath(self.fullTransitionGraph, future.result())
         fullDirectionalGraph = self.makeDiGraph(self.fullTransitionGraph)
         self.saveVisitedStates(self.fullTransitionGraph)
         fullDirectionalGraph.render(f'{self.saveFolder}/transitionGraphs/full_transitions_graph')
@@ -98,15 +99,22 @@ class MoleculeTransitionGraph:
         Args:
             endState (str): End state key.
             sharedGraph (networkx.DiGraph): Pre-built shared transition graph.
+
+        Returns:
+            list: The states on the best path.
         """
         bestPath = self.bestPathObject.findBestPath(endState, sharedGraph)
         transitionGraph = nx.DiGraph()
-        transitionGraph.add_nodes_from(bestPath)
-        self.fullTransitionGraph.add_nodes_from(bestPath)
-        for i in range(len(bestPath) - 1):
-            self.addEdges(bestPath, transitionGraph, i)
+        self.addPath(transitionGraph, bestPath)
         directionalGraph = self.makeDiGraph(transitionGraph)
         directionalGraph.render(f'{self.saveFolder}/transitionGraphs/transitions_graph_{endState}')
+        return bestPath
+
+    def addPath(self, transitionGraph, bestPath):
+        """Add the states of a path and the transitions between them to a graph."""
+        transitionGraph.add_nodes_from(bestPath)
+        for i in range(len(bestPath) - 1):
+            self.addEdges(bestPath, transitionGraph, i)
 
     def makeDiGraph(self, transitionGraph):
         """Create a directed graph using Graphviz.
@@ -119,12 +127,21 @@ class MoleculeTransitionGraph:
         """
         directionalGraph = Digraph(format='pdf')
         directionalGraph.attr(rankdir='TB')
+        self.setNodeStyle(directionalGraph, transitionGraph)
         for state in transitionGraph.nodes():
             directionalGraph = self.addStateToDiGraph(directionalGraph, state)
         for source, target, data in transitionGraph.edges(data=True):
             label = str(data['weight'])
             directionalGraph.edge(source, target, label=label)
         return directionalGraph
+
+    def drawingPath(self, state):
+        return f'{self.saveFolder}/drawings/{state}.png'
+
+    def setNodeStyle(self, directionalGraph, transitionGraph):
+        """Give all states a box if any has a drawing. This has to come before the first state."""
+        if any(os.path.exists(self.drawingPath(state)) for state in transitionGraph.nodes()):
+            directionalGraph.attr('node', shape='box', margin='0.1,0.1')
 
     def addStateToDiGraph(self, directionalGraph, state):
         """Add a state to the directed graph.
@@ -138,10 +155,9 @@ class MoleculeTransitionGraph:
         """
         time = self.stateTimes[state]
         label = f'{state}\n{time}'
-        imagePath = f'{self.saveFolder}/drawings/{state}.png'
+        imagePath = self.drawingPath(state)
         if os.path.exists(imagePath):
             directionalGraph.node(state, label=label, image=imagePath, imagepos='tc', labelloc='b', height='5')
-            directionalGraph.attr('node', shape='box', margin='0.1,0.1')
         else:
             directionalGraph.node(state, label=label, labelloc='b', height='5')
         return directionalGraph
@@ -152,14 +168,14 @@ class MoleculeTransitionGraph:
         Args:
             transitionGraph (nx.DiGraph): DiGraph object containing all visited states.
         """
-        isomerNamesSet = set()
+        visited = {}  # A set that keeps its order
         nodes = set(transitionGraph.nodes())
         for key, name in self.stateNames.items():
             if name in nodes:
                 fragments, isomerNames = getFragmentNames(key, name)
-                isomerNamesSet.update(isomerNames)
+                visited.update(dict.fromkeys(isomerNames))
         with open(f'{self.saveFolder}/visited_states.txt', 'w') as file:
-            for isomerName in isomerNamesSet:
+            for isomerName in visited:
                 file.write(f"{isomerName}\n")
 
     def addEdges(self, bestPath, transitionGraph, i):
@@ -174,11 +190,9 @@ class MoleculeTransitionGraph:
         toState = bestPath[i + 1]
         forward = self.stateTransitions[toState][fromState]
         transitionGraph.add_edge(fromState, toState, weight=forward)
-        self.fullTransitionGraph.add_edge(fromState, toState, weight=forward)
         if toState in self.stateTransitions.get(fromState, {}):
             backward = self.stateTransitions[fromState][toState]
             transitionGraph.add_edge(toState, fromState, weight=backward)
-            self.fullTransitionGraph.add_edge(toState, fromState, weight=backward)
     
     def makeDirectTransitionGraph(self):
         """Creates a transition graph that includes the start state and all states directly
@@ -195,6 +209,7 @@ class MoleculeTransitionGraph:
                         transitionGraph.add_edge(self.startState, state, weight=forward)
         ensureFolderExists(f'{self.saveFolder}/transitionGraphs')
         directionalGraph = Digraph(format='pdf')
+        self.setNodeStyle(directionalGraph, transitionGraph)
         for state in transitionGraph.nodes():
             directionalGraph = self.addStateToDiGraph(directionalGraph, state)
         for edge in transitionGraph.edges(data=True):
